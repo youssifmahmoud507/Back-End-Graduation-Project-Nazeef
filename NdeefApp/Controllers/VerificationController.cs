@@ -47,9 +47,16 @@ namespace LaundryApi.Controllers
         {
             var actualSessionId = sessionId ?? session_id ?? verificationSessionId;
             var frontendBaseUrl = _configuration["Didit:FrontendBaseUrl"] ?? "https://www.nazeef.tech";
-            var redirectUrl = string.IsNullOrWhiteSpace(frontendRedirect)
-                ? $"{frontendBaseUrl.TrimEnd('/')}/laundry-admin/verification/success"
-                : frontendRedirect;
+            var redirectUrl = $"{frontendBaseUrl.TrimEnd('/')}/laundry-admin/verification/success";
+            // منع الـ open redirect: مسموح بس بنفس الـ host بتاع الفرونت
+            if (!string.IsNullOrWhiteSpace(frontendRedirect)
+                && Uri.TryCreate(frontendRedirect, UriKind.Absolute, out var requestedRedirect)
+                && Uri.TryCreate(frontendBaseUrl, UriKind.Absolute, out var allowedRedirect)
+                && string.Equals(requestedRedirect.Host, allowedRedirect.Host, StringComparison.OrdinalIgnoreCase)
+                && (requestedRedirect.Scheme == Uri.UriSchemeHttps || requestedRedirect.Scheme == Uri.UriSchemeHttp))
+            {
+                redirectUrl = frontendRedirect;
+            }
 
             if (!string.IsNullOrWhiteSpace(actualSessionId))
             {
@@ -119,7 +126,7 @@ namespace LaundryApi.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error processing Didit webhook");
-                return StatusCode(500, new { error = ex.Message });
+                return StatusCode(500, new { message = "Internal server error" });
             }
         }
 
@@ -171,13 +178,20 @@ namespace LaundryApi.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to create verification session");
-                return StatusCode(500, new { message = "Failed to create verification session", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to create verification session" });
             }
         }
 
         [HttpPost("complete")]
         public async Task<IActionResult> CompleteVerification()
         {
+            // ⚠️ أمان: الإكمال اليدوي بيتخطى Didit وموافقة السوبر أدمن، فهو مقفول افتراضياً.
+            // بيتفعّل بس في بيئة التطوير المحلية بـ Verification:AllowManualCompletion=true
+            if (!string.Equals(_configuration["Verification:AllowManualCompletion"], "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCode(403, new { message = "Manual verification completion is disabled." });
+            }
+
             try
             {
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

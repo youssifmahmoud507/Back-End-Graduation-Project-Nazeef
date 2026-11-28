@@ -129,6 +129,9 @@ namespace LaundryServies.Services.Auth
 
         public async Task<Result<UserDto>> GoogleLoginAsync(GoogleLoginDto googleLoginDto)
         {
+            if (string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientId"]))
+                return Result<UserDto>.Failure("Google sign-in is not configured on the server (Authentication:Google:ClientId).");
+
             // 1. بنتحقق من الـ Token مع Google
             GoogleJsonWebSignature.Payload payload;
             try
