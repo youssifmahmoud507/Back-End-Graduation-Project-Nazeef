@@ -74,10 +74,7 @@ namespace LaundryPerstince.Data.DataSeeding
             // بنعمل Seed لكل الـ Roles و الـ Users
             await SeedRolesAndUsersAsync(userManager, roleManager, logger, options);
 
-            // كتالوج الخدمات ضروري للتطبيق فبيتعمل دايماً
-            await SeedServicesAsync(context);
-
-            // بيانات الديمو (مغاسل / باقات / أوردرات) بتتعمل بس لو Seed:Enabled=true
+            // بيانات الديمو (مغاسل / خدمات / باقات / أوردرات) بتتعمل بس لو Seed:Enabled=true
             if (!options.Enabled)
             {
                 logger?.LogInformation("Demo seeding is disabled (Seed:Enabled=false). Skipping demo laundries, bundles and orders.");
@@ -85,6 +82,8 @@ namespace LaundryPerstince.Data.DataSeeding
             }
 
             await SeedLaundriesAsync(context);
+            // الخدمات مربوطة بمغاسل (LaundryId FK) فلازم تتعمل بعد المغاسل
+            await SeedServicesAsync(context);
             await SeedBundlesAsync(context, userManager, logger);
             await SeedOrdersAsync(context, userManager, roleManager, logger);
         }
